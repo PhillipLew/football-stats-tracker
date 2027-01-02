@@ -87,3 +87,43 @@ def save_matches(
     )
     conn.commit()
     return len(rows)
+
+
+def get_matches(
+    conn: sqlite3.Connection,
+    league: str,
+    season: int,
+    matchday: int | None = None,
+) -> list[dict[str, Any]]:
+    """Liest gespeicherte Spiele aus der lokalen SQLite-Datenbank."""
+    # Grundfilter nach Liga und Saison; Spieltag ist optional
+    query = """
+        SELECT
+            match_id,
+            league,
+            season,
+            matchday,
+            kickoff,
+            home_team,
+            away_team,
+            home_score,
+            away_score
+        FROM matches
+        WHERE league = ? AND season = ?
+    """
+    params: list[Any] = [league, season]
+
+    if matchday is not None:
+        query += " AND matchday = ?"
+        params.append(matchday)
+
+    query += " ORDER BY kickoff ASC, match_id ASC"
+
+    # row_factory sorgt dafür, dass jede Zeile wie ein Dict per Spaltenname lesbar ist
+    previous_row_factory = conn.row_factory
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.row_factory = previous_row_factory
