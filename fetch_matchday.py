@@ -16,8 +16,8 @@ def main() -> None:
     parser.add_argument(
         "--matchday", type=int, default=1, help="Matchday number (default: 1)"
     )
-    args = parser.parse_args()
 
+    args = parser.parse_args()
     url = f"https://api.openligadb.de/getmatchdata/{args.league}/{args.season}/{args.matchday}"
     response = requests.get(url, timeout=10)
     response.raise_for_status()
