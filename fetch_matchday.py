@@ -53,6 +53,21 @@ def main() -> None:
                 or needle in match["away_team"].lower()
             ]
 
+        if not stored_matches:
+            if args.team:
+                print(
+                    f"No matches found in football.db for {args.league} {args.season} "
+                    f"matchday {args.matchday} matching '{args.team}'."
+                )
+            else:
+                print(
+                    f"No matches found in football.db for {args.league} {args.season} "
+                    f"matchday {args.matchday}. Fetch it from OpenLigaDB with: "
+                    f"python fetch_matchday.py --league {args.league} "
+                    f"--season {args.season} --matchday {args.matchday}"
+                )
+            return
+
         for match in stored_matches:
             home = match["home_team"]
             away = match["away_team"]
