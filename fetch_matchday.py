@@ -20,9 +20,40 @@ def main() -> None:
     parser.add_argument(
         "--matchday", type=int, default=1, help="Matchday number (default: 1)"
     )
+    parser.add_argument(
+        "--from-db",
+        action="store_true",
+        help="Read matches from local football.db instead of querying OpenLigaDB",
+    )
 
     args = parser.parse_args()
-    # OpenLigaDB-Endpunkt aufbauen und den Request mit Timeout absichern
+
+    if args.from_db:
+        # Offline-Pfad: direkt aus der lokalen SQLite-Datenbank lesen
+        conn = db.get_connection()
+        try:
+            db.init_db(conn)
+            stored_matches = db.get_matches(
+                conn, args.league, args.season, args.matchday
+            )
+        finally:
+            conn.close()
+
+        for match in stored_matches:
+            home = match["home_team"]
+            away = match["away_team"]
+            home_score = match["home_score"]
+            away_score = match["away_score"]
+            score = (
+                f"{home_score}:{away_score}"
+                if home_score is not None and away_score is not None
+                else "-:-"
+            )
+            print(f"{home} vs {away} ({score})")
+
+        print(f"Loaded {len(stored_matches)} matches from football.db")
+        return
+    # Standard-Pfad: von OpenLigaDB laden, ausgeben und per Upsert speichern
     url = f"https://api.openligadb.de/getmatchdata/{args.league}/{args.season}/{args.matchday}"
     response = requests.get(url, timeout=10)
     response.raise_for_status()  # Wirft bei HTTP-Fehlern (z. B. 404/500) sofort eine Exception
