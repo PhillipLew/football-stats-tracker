@@ -25,6 +25,11 @@ def main() -> None:
         action="store_true",
         help="Read matches from local football.db instead of querying OpenLigaDB",
     )
+    parser.add_argument(
+        "--team",
+        default=None,
+        help="Filter matches by home or away team (case-insensitive substring)",
+    )
 
     args = parser.parse_args()
 
@@ -38,6 +43,15 @@ def main() -> None:
             )
         finally:
             conn.close()
+
+        if args.team:
+            needle = args.team.strip().lower()
+            stored_matches = [
+                match
+                for match in stored_matches
+                if needle in match["home_team"].lower()
+                or needle in match["away_team"].lower()
+            ]
 
         for match in stored_matches:
             home = match["home_team"]
@@ -62,6 +76,23 @@ def main() -> None:
     # Chronologisch sortieren, damit die Ausgabe unabhängig von der API-Reihenfolge passt
     matches.sort(key=lambda m: m["matchDateTime"])
 
+    conn = db.get_connection()
+    try:
+        db.init_db(conn)
+        saved = db.save_matches(conn, matches, args.league, args.season, args.matchday)
+    finally:
+        # Verbindung sauber schließen, auch wenn beim Speichern ein Fehler auftritt
+        conn.close()
+
+    if args.team:
+        needle = args.team.strip().lower()
+        matches = [
+            match
+            for match in matches
+            if needle in match["team1"]["teamName"].lower()
+            or needle in match["team2"]["teamName"].lower()
+        ]
+
     for match in matches:
         home = match["team1"]["teamName"]
         away = match["team2"]["teamName"]
@@ -73,15 +104,6 @@ def main() -> None:
             else "-:-"
         )
         print(f"{home} vs {away} ({score})")
-
-    # Standardmäßig wird football.db im aktuellen Arbeitsverzeichnis geöffnet/angelegt
-    conn = db.get_connection()
-    try:
-        db.init_db(conn)
-        saved = db.save_matches(conn, matches, args.league, args.season, args.matchday)
-    finally:
-        # Verbindung sauber schließen, auch wenn beim Speichern ein Fehler auftritt
-        conn.close()
 
     print(f"saved {saved} matches to football.db")
 
